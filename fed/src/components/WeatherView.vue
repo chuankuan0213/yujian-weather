@@ -1,45 +1,69 @@
 <template>
-  <div class="weather-chart">
-    <div v-if="error" class="error">{{ error }}</div>
-    <div v-if="!error && weatherData">
-      <div class="location">
-        <h2>{{ formatted_address }}天气预报 <el-button @click="handleSearch" type="primary" :icon="Location" circle /></h2>
-        <p>{{ weatherData.result.hourly.description }}</p>
-      </div>
-      <el-card class="weather-summary" shadow="hover">
-        <div class="summary">
-          <h3>温馨提示</h3>
-          <el-icon>
-            <Sunny />
-          </el-icon>
-          <span>
-            {{
-              weatherData.result.hourly.cloudrate[0].value < 0.2 ? '晴朗' : weatherData.result.hourly.cloudrate[0].value <
-                0.5 ? '少云' : weatherData.result.hourly.cloudrate[0].value < 0.8 ? '多云' : '阴天' }}, 降水概率 {{
-                weatherData.result.hourly.precipitation[0].probability }}%， 体感温度 {{
-                weatherData.result.hourly.apparent_temperature[0].value }}°C， 风速 {{
-                weatherData.result.hourly.wind[0].speed }} m/s </span>
+  <div class="weather-app">
+    <div class="weather-container">
+      <div v-if="error" class="error">{{ error }}</div>
+      <div v-if="!error && weatherData" class="weather-content">
+        <div class="location">
+          <h2>{{ formatted_address }}天气预报 <el-button @click="handleSearch" type="primary" :icon="Location" circle /></h2>
+          <p>{{ weatherData.result.hourly.description }}</p>
         </div>
-      </el-card>
-      <div class="summaries" v-if="summaries.length">
-        <h3>温馨提示</h3>
-        <div v-for="(summary, index) in summaries" :key="index" class="summary">{{ summary || '-' }}</div>
+        
+        <el-card class="weather-summary" shadow="hover">
+          <div class="summary">
+            <h3>温馨提示</h3>
+            <el-icon>
+              <Sunny />
+            </el-icon>
+            <span>
+              {{
+                weatherData.result.hourly.cloudrate[0].value < 0.2 ? '晴朗' : weatherData.result.hourly.cloudrate[0].value <
+                  0.5 ? '少云' : weatherData.result.hourly.cloudrate[0].value < 0.8 ? '多云' : '阴天' }}, 降水概率 {{
+                  weatherData.result.hourly.precipitation[0].probability }}%， 体感温度 {{
+                  weatherData.result.hourly.apparent_temperature[0].value }}°C， 风速 {{
+                  weatherData.result.hourly.wind[0].speed }} m/s </span>
+          </div>
+        </el-card>
+        
+        <div class="summaries" v-if="summaries.length">
+          <h3>温馨提示</h3>
+          <div v-for="(summary, index) in summaries" :key="index" class="summary">{{ summary || '-' }}</div>
+        </div>
+        
+        <div class="charts-grid">
+          <div v-for="(option, index) in chartOptions" :key="index" ref="charts" class="chart"></div>
+        </div>
       </div>
-      <div v-for="(option, index) in chartOptions" :key="index" ref="charts" class="chart"></div>
     </div>
   </div>
 
-  <el-dialog v-model="dialogFormVisible" title="地点" :width="dialogWidth">
-    <el-form :model="form">
-      <el-form-item label="地点">
-        <el-input v-model="form.name" autocomplete="off" />
+  <el-dialog v-model="dialogFormVisible" title="选择地点" :width="dialogWidth">
+    <el-form :model="form" @submit.prevent="fetchLocationData">
+      <el-form-item label="地点名称" :error="locationError">
+        <el-input 
+          v-model="form.name" 
+          autocomplete="off" 
+          placeholder="请输入城市名称，如：北京、上海、广州"
+          :disabled="isLoadingLocation"
+          @keyup.enter="handleEnterKey"
+          @keydown.enter.prevent="handleEnterKey"
+          ref="locationInput"
+        />
       </el-form-item>
+      <div v-if="locationError" class="location-error">
+        <el-icon><Warning /></el-icon>
+        {{ locationError }}
+      </div>
     </el-form>
     <template #footer>
       <div class="dialog-footer">
-        <el-button @click="dialogFormVisible = false">取消</el-button>
-        <el-button type="primary" @click="fetchLocationData">
-          确认
+        <el-button @click="dialogFormVisible = false" :disabled="isLoadingLocation">取消</el-button>
+        <el-button 
+          type="primary" 
+          @click="fetchLocationData"
+          :loading="isLoadingLocation"
+          :disabled="!form.name || form.name.trim() === ''"
+        >
+          {{ isLoadingLocation ? '查询中...' : '确认' }}
         </el-button>
       </div>
     </template>
@@ -48,7 +72,7 @@
 </template>
 
 <script setup>
-import { Location, Sunny } from '@element-plus/icons-vue';
+import { Location, Sunny, Warning } from '@element-plus/icons-vue';
 </script>
 
 <script>
@@ -68,7 +92,9 @@ export default {
         name: '',
       },
       dialogFormVisible: false,
-      dialogWidth: window.innerWidth < 768 ? '90vw' : '500px' // 小屏使用90%视窗宽度，大屏固定500px
+      dialogWidth: window.innerWidth < 768 ? '90vw' : '500px', // 小屏使用90%视窗宽度，大屏固定500px
+      isLoadingLocation: false, // 添加加载状态
+      locationError: '' // 添加地点查询专用错误信息
     };
   },
   mounted() {
@@ -107,7 +133,16 @@ export default {
 
       this.chartOptions = [
         {
-          title: { text: '降水与云量' },
+          title: { 
+            text: '降水与云量',
+            left: 20,
+            top: 15,
+            textStyle: {
+              fontSize: 16,
+              fontWeight: 'bold',
+              color: '#2c3e50'
+            }
+          },
           tooltip: { trigger: 'axis' },
           xAxis: { type: 'category', data: timeData },
           yAxis: { type: 'value' },
@@ -132,7 +167,16 @@ export default {
           ],
         },
         {
-          title: { text: '气温与体感温度 (°C)' },
+          title: { 
+            text: '气温与体感温度 (°C)',
+            left: 20,
+            top: 15,
+            textStyle: {
+              fontSize: 16,
+              fontWeight: 'bold',
+              color: '#2c3e50'
+            }
+          },
           tooltip: { trigger: 'axis' },
           xAxis: { type: 'category', data: timeData },
           yAxis: { type: 'value' },
@@ -152,7 +196,16 @@ export default {
           ],
         },
         {
-          title: { text: '气压与湿度' },
+          title: { 
+            text: '气压与湿度',
+            left: 20,
+            top: 15,
+            textStyle: {
+              fontSize: 16,
+              fontWeight: 'bold',
+              color: '#2c3e50'
+            }
+          },
           tooltip: { trigger: 'axis' },
           xAxis: { type: 'category', data: timeData },
           yAxis: { type: 'value' },
@@ -172,7 +225,16 @@ export default {
           ],
         },
         {
-          title: { text: '风速与风向' },
+          title: { 
+            text: '风速与风向',
+            left: 20,
+            top: 15,
+            textStyle: {
+              fontSize: 16,
+              fontWeight: 'bold',
+              color: '#2c3e50'
+            }
+          },
           tooltip: { trigger: 'axis' },
           xAxis: { type: 'category', data: timeData },
           yAxis: { type: 'value' },
@@ -192,7 +254,16 @@ export default {
           ],
         },
         {
-          title: { text: '能见度与PM2.5' },
+          title: { 
+            text: '能见度与PM2.5',
+            left: 20,
+            top: 15,
+            textStyle: {
+              fontSize: 16,
+              fontWeight: 'bold',
+              color: '#2c3e50'
+            }
+          },
           tooltip: { trigger: 'axis' },
           xAxis: { type: 'category', data: timeData },
           yAxis: { type: 'value' },
@@ -218,7 +289,16 @@ export default {
           ],
         },
         {
-          title: { text: '向下短波辐射通量' },
+          title: { 
+            text: '向下短波辐射通量',
+            left: 20,
+            top: 15,
+            textStyle: {
+              fontSize: 16,
+              fontWeight: 'bold',
+              color: '#2c3e50'
+            }
+          },
           tooltip: { trigger: 'axis' },
           xAxis: { type: 'category', data: timeData },
           yAxis: { type: 'value' },
@@ -292,30 +372,64 @@ export default {
     handleSearch() {
       this.dialogFormVisible = true;
       this.form.name = '';
+      this.locationError = ''; // 清除之前的错误信息
+    },
+    handleEnterKey(event) {
+      // 防止表单默认提交行为
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      // 调用查询方法
+      this.fetchLocationData();
     },
     fetchLocationData() {
+      // 输入验证
+      if (!this.form.name || this.form.name.trim() === '') {
+        this.locationError = '请输入地点名称';
+        return;
+      }
+
       this.error = null;
-      this.dialogFormVisible = false;
-      // 传入地点名称
-      fetch('http://localhost:3000/location?location=' + this.form.name)
+      this.locationError = '';
+      this.isLoadingLocation = true;
+      
+      // 传入地点名称，使用encodeURIComponent编码中文
+      const encodedLocation = encodeURIComponent(this.form.name.trim());
+      
+      fetch(`http://localhost:3000/location?location=${encodedLocation}`)
         .then(response => {
           if (response.status === 429) {
-            this.error = '请求过多，请稍后再试。';
-            return;
+            throw new Error('请求过多，请稍后再试');
+          }
+          if (response.status === 404) {
+            throw new Error('未找到该地点，请检查地点名称是否正确');
           }
           if (!response.ok) {
-            throw new Error(`HTTP错误！状态：${response.status}`);
+            throw new Error(`服务器错误：${response.status}`);
           }
           return response.json();
         })
         .then(data => {
-          console.log(data);
+          console.log('Location data:', data);
+          
+          // 检查返回的数据格式
+          if (!data || !data.location) {
+            throw new Error('获取地点信息失败，请尝试输入更具体的地点名称');
+          }
+          
           this.myLocation = data.location;
-          this.formatted_address = data.formatted_address;
+          this.formatted_address = data.formatted_address || this.form.name;
+          this.dialogFormVisible = false;
+          this.isLoadingLocation = false;
+          
+          // 获取天气数据
           this.fetchWeatherData();
         })
         .catch(error => {
-          this.error = '获取数据错误：' + error.message;
+          console.error('Location fetch error:', error);
+          this.isLoadingLocation = false;
+          this.locationError = error.message || '获取地点信息失败，请重试';
         });
     },
     getLocation() {
@@ -343,88 +457,232 @@ export default {
 </script>
 
 <style scoped>
-.weather-chart {
-  font-family: Arial, sans-serif;
+/* 外层容器 - 全屏背景 */
+.weather-app {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
   padding: 20px;
-  display: flex;
-  flex-direction: column;
-  background: #f9f9f9;
-  border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
+/* 主容器 - 限制最大宽度并居中 */
+.weather-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* 内容区域 */
+.weather-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* 位置信息区域 */
 .location {
-  margin-bottom: 20px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .location h2 {
-  font-size: 24px;
-  margin-bottom: 5px;
+  font-size: 28px;
+  margin-bottom: 8px;
+  color: #2c3e50;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-.chart {
-  width: 100%;
-  height: 400px;
-  margin-bottom: 20px;
-  border-radius: 8px;
-  background-color: #fff;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
+.location p {
+  color: #7f8c8d;
+  font-size: 16px;
+  margin: 0;
 }
 
+/* 天气摘要卡片 */
+.weather-summary {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+
+.weather-summary .summary {
+  padding: 20px;
+}
+
+.weather-summary .summary h3 {
+  margin: 0 0 12px 0;
+  color: #2c3e50;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.weather-summary .summary span {
+  color: #34495e;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* 温馨提示区域 */
 .summaries {
   background: #fff;
-  border-radius: 8px;
-  padding: 15px;
-  margin-bottom: 20px;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.summaries h3 {
+  margin: 0 0 16px 0;
+  color: #2c3e50;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .summary {
-  margin: 10px 0;
-  font-weight: bold;
-  color: #d9534f;
-  /* A color for warnings */
+  margin: 12px 0;
+  padding: 12px 16px;
+  font-weight: 500;
+  color: #e74c3c;
+  background: #fdf2f2;
+  border-left: 4px solid #e74c3c;
+  border-radius: 6px;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: all 0.3s ease;
 }
-
-.title {
-  font-size: 20px;
-  margin-bottom: 10px;
-}
-
-.summary-item {
-  display: flex;
-  align-items: center;
-  margin-bottom: 10px;
-}
-
 
 .summary:hover {
-  background-color: #5246f3;
-  /* Light gray on hover */
+  background: #f8d7da;
+  transform: translateX(4px);
 }
 
-.weather-summary {
-  background: #fff;
-  border-radius: 8px;
-  margin-bottom: 20px;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
+/* 图表网格布局 */
+.charts-grid {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: 1fr;
 }
 
+/* 大屏幕：2列布局 */
+@media (min-width: 1024px) {
+  .charts-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* 超大屏幕：保持2列但增加间距 */
+@media (min-width: 1400px) {
+  .charts-grid {
+    gap: 32px;
+  }
+  
+  .weather-app {
+    padding: 32px;
+  }
+}
+
+/* 图表样式 */
+.chart {
+  width: 100%;
+  height: 400px;
+  border-radius: 12px;
+  background-color: #fff;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+
+/* 错误信息 */
 .error {
-  color: #d9534f;
-  font-weight: bold;
+  color: #e74c3c;
+  font-weight: 600;
+  background: #fdf2f2;
+  padding: 16px 20px;
+  border-radius: 8px;
+  border-left: 4px solid #e74c3c;
   margin-bottom: 20px;
 }
 
-@media (max-width: 600px) {
-  .weather-chart {
-    padding: 10px;
+/* 地点查询错误信息 */
+.location-error {
+  color: #e74c3c;
+  font-size: 14px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.location-error .el-icon {
+  font-size: 16px;
+}
+
+/* 平板设备适配 */
+@media (max-width: 1023px) and (min-width: 768px) {
+  .weather-app {
+    padding: 16px;
+  }
+  
+  .chart {
+    height: 350px;
+  }
+}
+
+/* 移动设备适配 */
+@media (max-width: 767px) {
+  .weather-app {
+    padding: 12px;
+  }
+
+  .weather-content {
+    gap: 16px;
+  }
+
+  .location {
+    padding: 20px;
+  }
+
+  .location h2 {
+    font-size: 24px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 
   .chart {
     height: 300px;
+  }
+
+  .summaries {
+    padding: 20px;
+  }
+}
+
+/* 小屏手机适配 */
+@media (max-width: 480px) {
+  .weather-app {
+    padding: 8px;
+  }
+
+  .location {
+    padding: 16px;
+  }
+
+  .location h2 {
+    font-size: 20px;
+  }
+
+  .chart {
+    height: 280px;
+  }
+
+  .summaries {
+    padding: 16px;
   }
 }
 </style>
