@@ -78,6 +78,7 @@ import { Location, Sunny, Warning } from '@element-plus/icons-vue';
 <script>
 import * as echarts from 'echarts';
 import dayjs from 'dayjs';
+import config from '../config.js';
 
 export default {
   data() {
@@ -99,7 +100,8 @@ export default {
   },
   mounted() {
     window.addEventListener('resize', this.resizeCharts);
-    this.getLocation();
+    // 直接设置默认位置，不获取用户位置
+    this.myLocation = "113.138611,23.050556";
     setTimeout(() => {
       this.fetchWeatherData();
     }, 100);
@@ -109,7 +111,7 @@ export default {
   },
   methods: {
     fetchWeatherData() {
-      fetch('http://localhost:3000/proxy?myLocation=' + this.myLocation)
+      fetch(`${config.API_BASE_URL}/proxy?myLocation=` + this.myLocation)
         .then(response => {
           if (response.status === 429) {
             this.error = '请求过多，请稍后再试。';
@@ -397,7 +399,7 @@ export default {
       // 传入地点名称，使用encodeURIComponent编码中文
       const encodedLocation = encodeURIComponent(this.form.name.trim());
       
-      fetch(`http://localhost:3000/location?location=${encodedLocation}`)
+      fetch(`${config.API_BASE_URL}/location?location=${encodedLocation}`)
         .then(response => {
           if (response.status === 429) {
             throw new Error('请求过多，请稍后再试');
@@ -432,26 +434,7 @@ export default {
           this.locationError = error.message || '获取地点信息失败，请重试';
         });
     },
-    getLocation() {
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (position) => {
-            const latitude = position.coords.latitude.toFixed(6);
-            const longitude = position.coords.longitude.toFixed(6);
-            this.myLocation = `${longitude},${latitude}`;
-            console.log('this.myLocation:', this.myLocation);
-            
-          },
-          (error) => {
-            console.error('获取位置失败:', error);
-            this.myLocation = "113.138611,23.050556";
-          }
-        );
-      } else {
-        console.error('获取位置失败');
-        this.myLocation = "113.138611,23.050556";
-      }
-    },
+
   },
 };
 </script>

@@ -1,0 +1,37 @@
+# Cloudflare Workers 配置文件
+# 将此文件放置在Workers项目根目录
+
+name = "weather-api"
+main = "src/worker.js"
+compatibility_date = "2023-12-01"
+
+# Workers运行时配置
+[env.production]
+name = "weather-api"
+
+[env.staging]
+name = "weather-api-staging"
+
+# 环境变量 (敏感信息通过wrangler secret命令设置)
+[vars]
+ENVIRONMENT = "production"
+DEFAULT_LOCATION = "113.138611,23.050556"
+
+# 自定义域名配置 (可选)
+[[routes]]
+pattern = "api.yourdomain.com/*"
+zone_name = "yourdomain.com"
+
+# KV存储配置 (如果需要缓存)
+# [[kv_namespaces]]
+# binding = "WEATHER_CACHE"
+# id = "your-kv-namespace-id"
+# preview_id = "your-preview-kv-namespace-id"
+
+# 触发器配置
+[triggers]
+crons = []
+
+# 资源限制
+[limits]
+cpu_ms = 50

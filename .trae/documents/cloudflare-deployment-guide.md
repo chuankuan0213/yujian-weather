@@ -77,8 +77,8 @@ GET /location?location={cityName}       // 地理位置查询
 ### 3.3 配置需求
 ```javascript
 // 需要的环境变量
-CAIYUN_API_TOKEN=h8T0Rl89rMPeV37x
-AMAP_API_KEY=35971d64d5b9f2b3d7086c3fc3457825
+CAIYUN_API_TOKEN=your_caiyun_api_token_here
+AMAP_API_KEY=your_amap_api_key_here
 DEFAULT_LOCATION=113.138611,23.050556
 ```
 
@@ -156,8 +156,8 @@ export default {
 ### 5.2 环境变量配置
 在Workers设置中配置：
 ```
-CAIYUN_API_TOKEN=h8T0Rl89rMPeV37x
-AMAP_API_KEY=35971d64d5b9f2b3d7086c3fc3457825
+CAIYUN_API_TOKEN=your_caiyun_api_token_here
+AMAP_API_KEY=your_amap_api_key_here
 DEFAULT_LOCATION=113.138611,23.050556
 ```
 

@@ -5,7 +5,10 @@
   "scripts": {
     "serve": "vue-cli-service serve",
     "build": "vue-cli-service build",
-    "lint": "vue-cli-service lint"
+    "build:prod": "NODE_ENV=production vue-cli-service build",
+    "lint": "vue-cli-service lint",
+    "deploy": "npm run build:prod && echo 'Build completed! Ready for Cloudflare Pages deployment.'",
+    "preview": "npx serve -s dist -l 3000"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",
