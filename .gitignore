@@ -11,3 +11,8 @@ logs/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+.env
+fed/.env.production
+
+# 配置文件（包含敏感信息）
+server/config/config.js
