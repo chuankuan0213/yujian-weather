@@ -1,0 +1,13 @@
+node_modules/
+**/node_modules/
+fed/node_modules/
+server/node_modules/
+
+fed/dist/
+**/dist/
+
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
